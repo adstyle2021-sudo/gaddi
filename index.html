@@ -33,11 +33,11 @@ input[type=number]{width:100%;min-height:48px;font:inherit;font-size:20px;border
 <button id="pick">फोन के कैमरे से फोटो लेकर गिनो</button>
 </div>
 <div id="res"><div id="num"></div><div id="msg">"शुरू करो" दबाओ</div></div></div>
-<div id="tally"><span>ऐप<b>11</b></span><span>कुल<b id="t0">0</b></span><span>सही<b id="t1">0</b></span><span>कम/ज़्यादा<b id="t2">0</b></span></div>
+<div id="tally"><span>ऐप<b>12</b></span><span>कुल<b id="t0">0</b></span><span>सही<b id="t1">0</b></span><span>कम/ज़्यादा<b id="t2">0</b></span></div>
 <input id="file" type="file" accept="image/*" capture="environment" style="display:none">
 <script>
 // ===== लाइन गिनने वाला इंजन: हर टैग के बीच की लाइन दिखे, तभी गिनो =====
-var LineMake=function(){var NEAR=.62,LAM=6,CF=0.3,LV=0.35,WD=0.72,BU=0.14,PB=0.6,CO=0.25,DM=0.18,BT=0.84,NB=6,WL=0.8,WE=0.84,PT=11,SW=0.6,MX=16;
+var LineMake=function(){var NEAR=.62,LAM=6,CF=0.3,LV=0.35,WD=0.72,BU=0.14,PB=0.6,CO=0.25,DM=0.18,BT=0.84,NB=6,WL=0.8,WE=0.84,PT=11,NL=20,SW=0.6,MX=16;
 function med(a){var b=Array.prototype.slice.call(a).sort(function(x,y){return x-y});return b.length?b[b.length>>1]:0}
 function pc(a,q){var b=Array.prototype.slice.call(a).sort(function(x,y){return x-y});return b[Math.floor((b.length-1)*q)]}
 function blur(p,s){var r=Math.max(1,Math.ceil(s*2.5)),k=[],t=0,i,j,n=p.length,o=new Float32Array(n);for(i=-r;i<=r;i++){var v=Math.exp(-i*i/(2*s*s));k.push(v);t+=v}for(i=0;i<n;i++){var a=0;for(j=-r;j<=r;j++){var q=i+j;q=q<0?0:q>=n?n-1:q;a+=p[q]*k[j+r]}o[i]=a/t}return o}
@@ -131,9 +131,15 @@ function find(g,w,h){var T=Math.max(12,Math.round(Math.max(w,h)/70)),nx=Math.flo
    var L=(d?x1-x0:y1-y0)+1;if(cnt<8||L<4)continue;if(!best||sum>best.sum)best={sum:sum,dir:d,x:x0*T,y:y0*T,w:(x1-x0+1)*T,h:(y1-y0+1)*T,cnt:cnt}}});
  return best}
 // सब टुकड़ों की पट्टियाँ मिलाकर 12 लाइनों का फैसला
-function decide(A){var h={},s=0,cu=0;A.forEach(function(z){if(z.cut){cu++;return}var w=Math.pow(.6,z.df)*(z.ends?.3:1);h[z.n]=(h[z.n]||0)+w;s+=w});var K=Object.keys(h).sort(function(a,b){return h[b]-h[a]}),o={n:+K[0]||0,sh:s?h[K[0]]/s:0,x:K.length?h[K[0]]/(h[K[1]]||.01):0,h:h,s:s,cut:cu>A.length*.45,m:A.length,lanes:[],agree:0,c:A.length?med(A.map(function(z){return z.c||0})):0,c2:A.length?med(A.map(function(z){return z.c2||0})):0};if(!A.length)return o;
- var X=A.map(function(z){return z.x}),x0=Math.min.apply(null,X),x1=Math.max.apply(null,X)+1,wd=(x1-x0)/12;for(var i=0;i<12;i++){var B=A.filter(function(z){return z.x>=x0+i*wd&&z.x<x0+(i+1)*wd}),c={},b=0;B.forEach(function(z){c[z.n]=(c[z.n]||0)+Math.pow(.6,z.df)*(z.ends||z.cut?.3:1)});for(var k in c)if(!b||c[k]>c[b])b=+k;if(c[o.n]&&c[o.n]>=c[b]*.8)b=o.n;var z=B.filter(function(q){return q.n===b}).sort(function(p,q){return p.df-q.df})[0];if(z){o.lanes.push({n:b,z:z});if(b===o.n)o.agree++}}return o}
-return {count:count,find:find,decide:decide}};
+function decide(A){var h={},s=0,cu=0;A.forEach(function(z){if(z.cut){cu++;return}var w=Math.pow(.6,z.df)*(z.ends?.3:1);h[z.n]=(h[z.n]||0)+w;s+=w});var K=Object.keys(h).sort(function(a,b){return h[b]-h[a]}),o={n:+K[0]||0,sh:s?h[K[0]]/s:0,x:K.length?h[K[0]]/(h[K[1]]||.01):0,h:h,s:s,cut:cu>A.length*.45,m:A.length,q:A.length?s/A.length:0,lanes:[],agree:0,c:A.length?med(A.map(function(z){return z.c||0})):0,c2:A.length?med(A.map(function(z){return z.c2||0})):0};if(!A.length)return o;
+ var X=A.map(function(z){return z.x}),x0=Math.min.apply(null,X),x1=Math.max.apply(null,X)+1,wd=(x1-x0)/NL;for(var i=0;i<NL;i++){var B=A.filter(function(z){return z.x>=x0+i*wd&&z.x<x0+(i+1)*wd}),c={},b=0;B.forEach(function(z){c[z.n]=(c[z.n]||0)+Math.pow(.6,z.df)*(z.ends||z.cut?.3:1)});for(var k in c)if(!b||c[k]>c[b])b=+k;if(c[o.n]&&c[o.n]>=c[b]*.8)b=o.n;var z=B.filter(function(q){return q.n===b}).sort(function(p,q){return p.df-q.df})[0];if(z){o.lanes.push({n:b,z:z});if(b===o.n)o.agree++}}return o}
+// गिनने से पहले टैग की मोटाई खुद पहचानो (गड्डी 30 की हो या 150 की)
+function tune(g,w,h){var hw=4,best=[],C=[],i,k;for(i=1;i<=7;i++)C.push(Math.round(w*i/8));var A=new Float64Array(170),E=[];
+ C.forEach(function(x){var bs=null;for(var m=-.6;m<=.61;m+=.06){var p=new Float32Array(h),y,d;for(y=0;y<h;y++){var t=0,c=0;for(d=-hw*3;d<=hw*3;d+=2){var X=x+d,Y=Math.round(y+d*m);if(X<0||X>=w||Y<0||Y>=h)continue;t+=g[Y*w+X];c++}p[y]=c?t/c:0}var a=blur(p,1),b=box(p,14),q=new Float32Array(h),e=0;for(y=0;y<h;y++){var on=b[y]>90;q[y]=on?Math.max(-30,Math.min(30,a[y]-b[y])):0;e+=Math.abs(q[y])}if(!bs||e>bs.e)bs={e:e,q:q,m:m}}E.push(bs)});
+ var mx=Math.max.apply(null,E.map(function(z){return z.e}));E.forEach(function(z){if(z.e<mx*.3)return;var q=z.q,s=1,y;for(y=0;y<h;y++)s+=q[y]*q[y];for(k=2;k<170;k++){var t=0;for(y=0;y+k<h;y+=2)t+=q[y]*q[y+k];A[k]+=t/s}});
+ // लय का सबसे सही नाप: P पर मेल हो और आधे P पर मेल न हो (वरना दो टैग एक समझे जाएँगे)
+ function at(x){var a=x|0;return a+1<A.length?A[a]+(A[a+1]-A[a])*(x-a):0}var bv=-1e9,bp=0;for(var P=5;P<=62;P+=.25){var u=0,d=0,c=0;for(var m2=1;m2<=5&&m2*P<A.length-2;m2++){var wt2=1/m2;u+=at(m2*P)*wt2;d+=at((m2-.5)*P)*wt2;c+=wt2}var sc=(u-d)/c;if(sc>bv){bv=sc;bp=P}}return bv>0?{P:bp,m:med(E.filter(function(z){return z.e>=mx*.3}).map(function(z){return z.m}))}:null}
+return {count:count,find:find,decide:decide,tune:tune}};
 var Line=LineMake();Line.make=LineMake.toString();
 
 </script>
@@ -149,65 +155,81 @@ function beep(l){if(!ac)return;var t=ac.currentTime;l.forEach(function(f){var o=
 function buzz(p){if(navigator.vibrate)navigator.vibrate(p)}
 function bol(s){(window.__said=window.__said||[]).push(s);if(!st.speak||!window.speechSynthesis)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(s);u.lang='hi-IN';u.rate=1.15;var a=speechSynthesis.getVoices().filter(function(x){return /^hi/i.test(x.lang)});if(a[0])u.voice=a[0];speechSynthesis.speak(u)}
 function show(c,n,m){if($('res').className!==c)$('res').className=$('edge').className=c;if($('num').textContent!==''+n)$('num').textContent=n;if($('msg').textContent!==m)$('msg').textContent=m}
-function speakResult(n){var T=st.target;if(n===T){show('ok',n,'सही है');beep([1046]);buzz(90);bol(n+', सही');tally(1)}else{var d=Math.abs(n-T),x=n<T?'कम':'ज़्यादा';show('bad',n,d+' '+x);beep([300,220,300]);buzz([250,80,250]);bol(n+', '+d+' '+x);tally(2)}}
+function speakResult(n){var T=st.target,d=Math.abs(n-T),x=n<T?'कम':'ज़्यादा';if(n===T){show('ok',n,'सही है');beep([1046]);buzz(90);bol(n+' सही, हटाओ');tally(1)}else{show('bad',n,d+' '+x);beep([300,220,300]);buzz([250,80,250]);bol(near(n)?n+', '+d+' '+x+', हटाओ':n+', हटाओ');tally(2)}}
 // ---- गिनने वाले 4 साथी, एक साथ काम करते हैं ----
-var NW=4,pool=[],wait={},job=0;
-try{var url=URL.createObjectURL(new Blob(['var Line=('+Line.make+')();onmessage=function(e){var d=e.data,r;try{r=Line.count(new Uint8Array(d.g),d.w,d.h,d.dir,d.hp)}catch(x){r={A:[]}}postMessage({id:d.id,A:r.A||[]})}'],{type:'text/javascript'}));
+var NW=(navigator.hardwareConcurrency||4)>=8?6:4,pool=[],wait={},job=0;
+try{var url=URL.createObjectURL(new Blob(['var Line=('+Line.make.replace('MX=16','MX='+Math.ceil(72/NW))+')();onmessage=function(e){var d=e.data,r;try{r=Line.count(new Uint8Array(d.g),d.w,d.h,d.dir,d.hp)}catch(x){r={A:[]}}postMessage({id:d.id,A:r.A||[]})}'],{type:'text/javascript'}));
 for(var q=0;q<NW;q++){var w=new Worker(url);w.onmessage=function(e){var f=wait[e.data.id];delete wait[e.data.id];if(f)f(e.data.A)};w.onerror=function(){pool=[];for(var i in wait){wait[i]([]);delete wait[i]}};pool.push(w)}}catch(e){pool=[]}
 function part(g,w,h,dir,hp,i){return new Promise(function(ok){if(!pool.length){setTimeout(function(){try{ok(Line.count(g,w,h,dir,hp).A||[])}catch(e){ok([])}},0);return}var id=++job,tm=setTimeout(function(){if(wait[id]){delete wait[id];ok([])}},9000);wait[id]=function(A){clearTimeout(tm);ok(A)};pool[i%pool.length].postMessage({id:id,g:g.buffer,w:w,h:h,dir:dir,hp:hp},[g.buffer])})}
 // ---- तस्वीर ----
 var fc=document.createElement('canvas'),fx=fc.getContext('2d',{willReadFrequently:true});
 // कागज़ का कटा किनारा सफेद होता है, रंगीन छपाई को गहरा मानो
-function gray(src,R,W,H){fc.width=W;fc.height=H;fx.imageSmoothingQuality='high';fx.drawImage(src,R.x,R.y,R.w,R.h,0,0,W,H);var d=fx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(var i=0,j=0;i<g.length;i++,j+=4){var r=d[j],e=d[j+1],b=d[j+2],a=r<e?r:e,c=r>e?r:e;if(b<a)a=b;if(b>c)c=b;c-=a+12;if(c>0)a-=c*1.5;g[i]=a<0?0:a}return g}
+function gray(src,R,W,H,ro){fc.width=W;fc.height=H;fx.imageSmoothingQuality='high';if(ro){var k1=W/R.w,k2=H/R.h;fx.setTransform(k1,0,0,k2,-R.x*k1,-R.y*k2);fx.translate(ro.x,ro.y);fx.rotate(-ro.a);fx.translate(-ro.x,-ro.y);fx.drawImage(src,0,0);fx.setTransform(1,0,0,1,0,0)}else fx.drawImage(src,R.x,R.y,R.w,R.h,0,0,W,H);var d=fx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(var i=0,j=0;i<g.length;i++,j+=4){var r=d[j],e=d[j+1],b=d[j+2],a=r<e?r:e,c=r>e?r:e;if(b<a)a=b;if(b>c)c=b;c-=a+12;if(c>0)a-=c*1.5;g[i]=a<0?0:a}return g}
 function size(s){return {w:s.videoWidth||s.width,h:s.videoHeight||s.height}}
-function locate(src){var q=size(src),k=Math.min(1,1800/Math.max(q.w,q.h)),W=Math.round(q.w*k),H=Math.round(q.h*k),z=Line.find(gray(src,{x:0,y:0,w:q.w,h:q.h},W,H),W,H);if(!z)return null;var x=z.x/k,y=z.y/k,w=z.w/k,h=z.h/k,L=z.dir?w:h,S=z.dir?h:w;if(L<Math.max(q.w,q.h)*.09||S<L*.12)return null;var pl=Math.max(L*.16,24),ps=-S*.04,px=z.dir?pl:ps,py=z.dir?ps:pl,x0=Math.max(0,x-px),y0=Math.max(0,y-py),x1=Math.min(q.w,x+w+px),y1=Math.min(q.h,y+h+py);return {x:x0,y:y0,w:x1-x0,h:y1-y0,dir:z.dir,L:L}}
+function locate(src,ro){var q=size(src),k=Math.min(1,1800/Math.max(q.w,q.h)),W=Math.round(q.w*k),H=Math.round(q.h*k),z=Line.find(gray(src,{x:0,y:0,w:q.w,h:q.h},W,H,ro),W,H);if(!z)return null;var x=z.x/k,y=z.y/k,w=z.w/k,h=z.h/k,L=z.dir?w:h,S=z.dir?h:w;if(L<Math.max(q.w,q.h)*.09||S<L*.12)return null;var pl=Math.max(L*.16,24),ps=-S*.04,px=z.dir?pl:ps,py=z.dir?ps:pl,x0=Math.max(0,x-px),y0=Math.max(0,y-py),x1=Math.min(q.w,x+w+px),y1=Math.min(q.h,y+h+py);return {x:x0,y:y0,w:x1-x0,h:y1-y0,dir:z.dir,L:L}}
 // गड्डी ढूँढो, बड़ा करो, चौड़ाई में 4 टुकड़े करो, चारों एक साथ गिनो, फिर 12 लाइनों का फैसला
-async function countOn(src){var Z=locate(src);if(!Z)return null;var l=Z.dir?Z.w:Z.h,c=Z.dir?Z.h:Z.w,f=Math.min(3.4,1750/l),cw=Math.min(c,1500/f),off=(c-cw)/2,P=[],R=[];
- for(var i=0;i<NW;i++){var r=Z.dir?{x:Z.x,y:Z.y+off+cw*i/NW,w:Z.w,h:cw/NW}:{x:Z.x+off+cw*i/NW,y:Z.y,w:cw/NW,h:Z.h},W=Math.max(8,Math.round(r.w*f)),H=Math.max(8,Math.round(r.h*f));R.push(r);P.push(part(gray(src,r,W,H),W,H,Z.dir,Z.L*f/st.target,i))}
- var B=await Promise.all(P),A=[];B.forEach(function(q,i){q.forEach(function(z){z.x+=Math.round(cw*i/NW*f);A.push(z)})});var d=Line.decide(A);d.Z=Z;d.f=f;d.off=off;d.src=size(src);return d}
-function inRange(n){return n>=st.target*.8&&n<=st.target*1.2}
+function measure(src,Z,ro){var l=Z.dir?Z.w:Z.h,c=Z.dir?Z.h:Z.w,f1=Math.min(3.4,1500/l),t1=Math.min(c,1000/f1),o1=(c-t1)/2,r1=Z.dir?{x:Z.x,y:Z.y+o1,w:Z.w,h:t1}:{x:Z.x+o1,y:Z.y,w:t1,h:Z.h},w1=Math.max(8,Math.round(r1.w*f1)),h1=Math.max(8,Math.round(r1.h*f1)),g1=gray(src,r1,w1,h1,ro);
+ if(Z.dir){var tg=new Uint8Array(w1*h1);for(var y=0;y<h1;y++)for(var x=0;x<w1;x++)tg[x*h1+y]=g1[y*w1+x];g1=tg;var sw=w1;w1=h1;h1=sw}var u=Line.tune(g1,w1,h1);return u?{px:u.P/f1,m:u.m}:null}
+async function countOn(src){var ro=null,Z=locate(src);if(!Z)return null;var M=measure(src,Z);if(!M)return null;
+ // तिरछी रखी गड्डी: तस्वीर घुमाकर सीधी करो
+ if(Math.abs(M.m)>.42){var qs=size(src),r2={x:qs.w/2,y:qs.h/2,a:Math.atan(M.m)*(Z.dir?-1:1)},Z2=locate(src,r2),M2=Z2&&Z2.dir===Z.dir?measure(src,Z2,r2):null;if(M2){ro=r2;Z=Z2;M=M2}}
+ var l=Z.dir?Z.w:Z.h,c=Z.dir?Z.h:Z.w,f=Math.min(4,13.2/M.px,2800/l),cw=Math.min(c,1500/f),off=(c-cw)/2,P=[],q0=size(src);
+ for(var i=0;i<NW;i++){var r=Z.dir?{x:Z.x,y:Z.y+off+cw*i/NW,w:Z.w,h:cw/NW}:{x:Z.x+off+cw*i/NW,y:Z.y,w:cw/NW,h:Z.h},W=Math.max(8,Math.round(r.w*f)),H=Math.max(8,Math.round(r.h*f));P.push(part(gray(src,r,W,H,ro),W,H,Z.dir,M.px*f,i))}
+ var B=await Promise.all(P),A=[],mg=M.px*1.1;function near0(a,x){var X=Z.dir?Z.x+a:Z.x+x,Y=Z.dir?Z.y+x:Z.y+a,dx=X-ro.x,dy=Y-ro.y,cs=Math.cos(ro.a),sn=Math.sin(ro.a),u=ro.x+dx*cs-dy*sn,w=ro.y+dx*sn+dy*cs;return u<mg||w<mg||u>q0.w-mg||w>q0.h-mg}
+ B.forEach(function(q,i){q.forEach(function(z){z.x+=Math.round(cw*i/NW*f);var x=z.x/f+off;if(ro&&(near0(z.a/f,x)||near0(z.b/f,x)))z.cut=1;A.push(z)})});var d=Line.decide(A);d.Z=Z;d.f=f;d.off=off;d.src=q0;d.px=M.px;d.ro=ro;return d}
+function inRange(n){return n>=18&&n<=260}
+function near(n){return Math.abs(n-st.target)<=st.target*.12}
 // तस्वीर धुंधली हो (लाइन हल्की) या टैग बहुत छोटे दिखें, तो उस पर भरोसा नहीं
-function clear(d){return d.c>=.09&&d.Z.L/st.target>=6.2}
-function firm(d){return d&&clear(d)&&!d.cut&&inRange(d.n)&&d.sh>=.45&&d.x>=1.6}
-function strong(d){return firm(d)&&d.agree>=8&&d.x>=4}
+function clear(d){return d.c>=(d.px<5.6?.12:.09)&&d.px>=4.9}
+function firm(d){return d&&clear(d)&&!d.cut&&inRange(d.n)&&d.sh>=.45&&d.x>=(near(d.n)?1.6:2.2)}
+function strong(d){return firm(d)&&d.agree>=(near(d.n)?13:14)&&d.x>=4}
 // ---- लाइनें दिखाओ ----
-function draw(d,cx,k,ox,oy){cx=cx||oc;if(!d)return;var Z=d.Z,f=d.f,W=cx.canvas.width,wd=Math.max(3,W*.011),fs=Math.round(W*.03);k=k||1;ox=ox||0;oy=oy||0;cx.textAlign='center';cx.font='700 '+fs+'px sans-serif';
+function draw(d,cx,k,ox,oy){cx=cx||oc;if(!d)return;var Z=d.Z,f=d.f,W=cx.canvas.width,wd=Math.max(3,W*.008),fs=Math.round(W*.026);k=k||1;ox=ox||0;oy=oy||0;cx.save();if(d.ro){cx.translate(ox+d.ro.x*k,oy+d.ro.y*k);cx.rotate(d.ro.a);cx.translate(-(ox+d.ro.x*k),-(oy+d.ro.y*k))}cx.textAlign='center';cx.font='700 '+fs+'px sans-serif';
  d.lanes.forEach(function(q,qi){var z=q.z,Y=[z.a].concat(z.L,[z.b]),win=q.n===d.n,x=z.x/f+d.off;for(var i=1;i<Y.length;i++){var a=Y[i-1]/f,h=Math.max(1,(Y[i]-Y[i-1])/f-.8);cx.fillStyle=!win?(i%2?'#ff3b30':'#8c1d17'):i%10===0?'#ffd54a':i%2?'#39d98a':'#1769e0';if(Z.dir)cx.fillRect(ox+(Z.x+a)*k,oy+(Z.y+x)*k-wd/2,h*k,wd);else cx.fillRect(ox+(Z.x+x)*k-wd/2,oy+(Z.y+a)*k,wd,h*k)}
-  var tx,ty,e=z.b/f;if(Z.dir){tx=ox+(Z.x+(z.a+(z.b-z.a)*(.1+.07*qi))/f)*k;ty=oy+(Z.y+x)*k+fs*.4}else{tx=ox+(Z.x+x)*k;ty=oy+(Z.y+e)*k-fs*(.4+(qi%3)*1.35)}var w=cx.measureText(q.n).width+6;cx.fillStyle=win?'#0b5a2a':'#b3150c';cx.fillRect(tx-w/2,ty-fs*.9,w,fs*1.15);cx.fillStyle='#fff';cx.fillText(q.n,tx,ty)});cx.textAlign='left'}
+  var tx,ty,e=z.b/f;if(Z.dir){tx=ox+(Z.x+(z.a+(z.b-z.a)*(.1+.07*qi))/f)*k;ty=oy+(Z.y+x)*k+fs*.4}else{tx=ox+(Z.x+x)*k;ty=oy+(Z.y+e)*k-fs*(.4+(qi%3)*1.35)}var w=cx.measureText(q.n).width+6;cx.fillStyle=win?'#0b5a2a':'#b3150c';cx.fillRect(tx-w/2,ty-fs*.9,w,fs*1.15);cx.fillStyle='#fff';cx.fillText(q.n,tx,ty)});cx.textAlign='left';cx.restore()}
 function paint(d){if(ov.width!==v.videoWidth||ov.height!==v.videoHeight){ov.width=v.videoWidth;ov.height=v.videoHeight}oc.clearRect(0,0,ov.width,ov.height);if(d){if(d.map){oc.save();draw(d,oc,d.map.k,d.map.x,d.map.y);oc.restore()}else draw(d)}}
 // ---- फोन की पूरी फोटो: ऐप खुद खींचता है, फोकस फोन का ----
 var ic=null,bad=0,photoOn=false,photoRes=null,photoAt=0,tok=0,shotImg=null;
 function late(p,ms){return Promise.race([p,new Promise(function(_,no){setTimeout(function(){no(new Error('late'))},ms)})])}
 function snapPhoto(){if(photoOn||bad>=3||!window.ImageCapture||!track)return;photoOn=true;var t=tok;(async function(){try{if(!ic||ic.track!==track)ic=new ImageCapture(track);var B=await late(ic.takePhoto(),6000),m=await createImageBitmap(B);bad=0;if(t!==tok||!run){m.close&&m.close();return}var d=await countOn(m);if(t!==tok){m.close&&m.close();return}if(shotImg&&shotImg.close)shotImg.close();shotImg=m;if(d){var k=Math.max(v.videoWidth/m.width,v.videoHeight/m.height);d.map={k:k,x:(v.videoWidth-m.width*k)/2,y:(v.videoHeight-m.height*k)/2};d.photo=true}photoRes=d}catch(e){bad++}})().then(function(){photoOn=false;photoAt=performance.now()})}
-// ---- चक्र: रखो > गिनो > बोलो > हटाओ > फोटो मिटाओ ----
-var done=false,gone=0,V={},cnt={},seen=0,empty=0,keepSrc=null,lastD=null,mark0=null;
-function wipe(){tok++;if(shotImg&&shotImg.close)shotImg.close();shotImg=null;photoRes=null;V={};cnt={};seen=0;empty=0}
-var sm=document.createElement('canvas'),sx=sm.getContext('2d',{willReadFrequently:true});
-function thumb(){sm.width=32;sm.height=48;sx.drawImage(v,0,0,32,48);var d=sx.getImageData(0,0,32,48).data,o=new Float32Array(1536),m=0;for(var i=0;i<1536;i++){o[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;m+=o[i]}m/=1536;for(i=0;i<1536;i++)o[i]-=m;return o}
-function diff(a,b){var t=0;for(var i=0;i<a.length;i++)t+=Math.abs(a[i]-b[i]);return t/a.length}
-function vote(d){if(!firm(d))return 0;if(strong(d)||d.photo&&d.sh>=.5&&d.x>=3&&d.c>=.14)return d.n;for(var k in d.h)V[k]=(V[k]||0)+d.h[k]/d.s;cnt[d.n]=(cnt[d.n]||0)+1;var K=Object.keys(V).sort(function(a,b){return V[b]-V[a]}),n=+K[0];
+// ---- चक्र: रखो > गिनो > "हटाओ" > पूरी हटी > "दूसरी रखो" ----
+var done=false,V={},cnt={},seen=0,empty=0,keepSrc=null,lastD=null,base=null,again=0,prevT=null,movT=0;
+function wipe(){tok++;if(shotImg&&shotImg.close)shotImg.close();shotImg=null;photoRes=null;V={};cnt={};seen=0;empty=0;again=0}
+var sm=document.createElement('canvas'),sx=sm.getContext('2d',{willReadFrequently:true}),TW=48,TH=64;
+function thumb(){sm.width=TW;sm.height=TH;sx.drawImage(v,0,0,TW,TH);var d=sx.getImageData(0,0,TW,TH).data,o=new Float32Array(TW*TH);for(var i=0;i<o.length;i++)o[i]=wt3(d[i*4],d[i*4+1],d[i*4+2]);return o}
+function wt3(r,g,b){var a=Math.min(r,g,b),c=Math.max(r,g,b)-a-12;return Math.max(0,c>0?a-c*1.5:a)}
+function diff(a,b){if(!a||!b)return 99;var t=0;for(var i=0;i<a.length;i++)t+=Math.abs(a[i]-b[i]);return t/a.length}
+// गड्डी वाली जगह की पहचान: वहाँ कितना सफेद कागज़ था
+function upright(d){var Z=d.Z;if(!d.ro)return Z;var c=Math.cos(d.ro.a),s=Math.sin(d.ro.a),X=[],Y=[];[[Z.x,Z.y],[Z.x+Z.w,Z.y],[Z.x,Z.y+Z.h],[Z.x+Z.w,Z.y+Z.h]].forEach(function(p){var dx=p[0]-d.ro.x,dy=p[1]-d.ro.y;X.push(d.ro.x+dx*c-dy*s);Y.push(d.ro.y+dx*s+dy*c)});var x=Math.max(0,Math.min.apply(0,X)),y=Math.max(0,Math.min.apply(0,Y));return {x:x,y:y,w:Math.max.apply(0,X)-x,h:Math.max.apply(0,Y)-y,L:Z.L}}
+function remember(d){var t=thumb(),Z=upright(d),q=d.photo?{w:v.videoWidth,h:v.videoHeight}:d.src,k=d.map?d.map.k:1,mx=d.map?d.map.x:0,my=d.map?d.map.y:0,x0=(Z.x*k+mx)/q.w*TW,x1=((Z.x+Z.w)*k+mx)/q.w*TW,y0=(Z.y*k+my)/q.h*TH,y1=((Z.y+Z.h)*k+my)/q.h*TH,S=[],m=[],i;for(var y=Math.max(0,Math.floor(y0));y<Math.min(TH,y1);y++)for(var x=Math.max(0,Math.floor(x0));x<Math.min(TW,x1);x++)S.push(t[y*TW+x]);S.sort(function(a,b){return a-b});var W=S[Math.floor(S.length*.7)]||120,cutv=W*.62;for(y=Math.max(0,Math.floor(y0));y<Math.min(TH,y1);y++)for(x=Math.max(0,Math.floor(x0));x<Math.min(TW,x1);x++)if(t[y*TW+x]>cutv)m.push(y*TW+x);base={t:t,m:m,c:cutv,W:W,L:Z.L*k}}
+// पूरी गड्डी हटी? पहले छोटी तस्वीर से, शक हो तो गड्डी ढूँढकर
+function isGone(){var t=thumb(),n=0;base.m.forEach(function(i){if(t[i]>base.c)n++});if(n>base.m.length*.3)return false;var Z=locate(v);if(Z&&Z.L>base.L*.22){var q=size(v),a=0,b=0;for(var y=Math.floor(Z.y/q.h*TH);y<Math.min(TH,(Z.y+Z.h)/q.h*TH);y++)for(var x=Math.floor(Z.x/q.w*TW);x<Math.min(TW,(Z.x+Z.w)/q.w*TW);x++){b++;if(t[y*TW+x]>base.c)a++}if(b&&a/b>.3)return false}return true}
+function vote(d){if(!firm(d))return 0;if(strong(d)||d.photo&&d.sh>=.5&&d.x>=3&&d.c>=.14&&(near(d.n)||d.agree>=10))return d.n;for(var k in d.h)V[k]=(V[k]||0)+d.h[k]/d.s;cnt[d.n]=(cnt[d.n]||0)+1;var K=Object.keys(V).sort(function(a,b){return V[b]-V[a]}),n=+K[0];
  // पक्का तभी: 2 तस्वीरों में वही नंबर, और दूसरा कोई नंबर उसका तिहाई भी नहीं
- return n===d.n&&inRange(n)&&(cnt[n]>=2&&V[n]>=(V[K[1]]||0)*3||cnt[n]>=3&&d.c>=.22&&V[n]>=(V[K[1]]||0)*2.2)&&V[n]/Object.keys(cnt).reduce(function(a,q){return a+cnt[q]},0)>=.5?n:0}
-function finish(n,d){done=true;gone=0;lastD=d;mark0=thumb();try{var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);keepSrc=c}catch(e){}d.n=n;paint(d);speakResult(n)}
-async function look(){var d=await countOn(v),now=performance.now();if(!run)return;var there=d&&d.m>=8&&d.n>=st.target*.35;
- if(done){gone=there||diff(thumb(),mark0)<9?0:gone+1;if(gone>=2){done=false;wipe();paint(null);show('','','अगली गड्डी रखो')}return}
- if(!there){if(++empty>=8&&seen)wipe();if(!seen){paint(null);show('','','गड्डी रखो')}}else{empty=0;if(!seen)seen=now}
+ return n===d.n&&(cnt[n]>=2&&V[n]>=(V[K[1]]||0)*3||cnt[n]>=3&&d.c>=.22&&V[n]>=(V[K[1]]||0)*2.6)&&V[n]/Object.keys(cnt).reduce(function(a,q){return a+cnt[q]},0)>=.5?n:0}
+var goneN=0;
+function finish(n,d){done=true;goneN=0;lastD=d;try{var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);keepSrc=c}catch(e){}remember(d);d.n=n;paint(d);speakResult(n)}
+async function look(){
+ if(done){if(isGone()){if(++goneN>=2){done=false;wipe();prevT=null;paint(null);show('','','दूसरी रखो');beep([1500]);bol('दूसरी रखो')}}else goneN=0;return}
+ var now=performance.now(),t=thumb(),mv=diff(t,prevT);prevT=t;if(mv>14&&now-movT<500)return;if(mv<=14)movT=now; // हाथ हिल रहा है, तस्वीर बेकार है
+ var d=await countOn(v);now=performance.now();if(!run)return;var there=d&&d.m>=NW*3&&d.n>=15&&d.sh>=.12;
+ if(!there){if(++empty>=6&&seen)wipe();if(!seen){paint(null);if($('msg').textContent!=='दूसरी रखो')show('','','गड्डी रखो')}}else{empty=0;if(!seen)seen=now}
  var n=there?vote(d):0;if(n){finish(n,d);return}
- if(photoRes){var p=photoRes;photoRes=null;n=vote(p);if(n){finish(n,p);return}if(p.m>=8&&!seen)seen=now;if(!there||p.sh>d.sh)d=p;there=true}
- if(!photoOn&&now-photoAt>(seen?200:2500))snapPhoto();
- if(there&&seen){lastD=d;paint(d);show('','',now-seen<4000?'गिन रहा है…':d.cut?'गड्डी के दोनों सिरे पूरे दिखाओ':d.Z.L/st.target<6.2?'गड्डी को थोड़ा पास लाओ':'गिन रहा है… फोन और गड्डी स्थिर रखो')}}
-async function tick(){if(!run)return;try{if(v.readyState>=2&&v.videoWidth)await look()}catch(e){show('','','गड़बड़: '+(e&&e.message||e))}if(run)setTimeout(tick,done?150:30)}
+ if(photoRes){var p=photoRes;photoRes=null;n=vote(p);if(n){finish(n,p);return}if(!there&&p.m>=NW*3&&p.sh>=.2){d=p;there=true;if(!seen)seen=now}}
+ if(!photoOn&&now-photoAt>(seen?120:4000))snapPhoto();
+ if(there&&seen){lastD=d;paint(d);show('','',now-seen<4000?'गिन रहा है…':d.cut?'गड्डी के दोनों सिरे पूरे दिखाओ':d.px<5.6?'गड्डी को थोड़ा पास लाओ':'गिन रहा है… थोड़ा सीधा करके रखो');if(now-seen>6000&&now-again>7000){again=now;beep([520,520]);buzz([80,60,80]);bol(d.cut?'दोनों सिरे दिखाओ':'थोड़ा सीधा करके दोबारा रखो')}}}
+async function tick(){if(!run)return;try{if(v.readyState>=2&&v.videoWidth)await look()}catch(e){show('','','गड़बड़: '+(e&&e.message||e))}if(run)setTimeout(tick,done?50:15)}
 async function start(){if(run){run=false;tok++;if(track)track.stop();try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}$('go').textContent='शुरू करो';paint(null);show('','','रुका हुआ है');return}
  $('more').classList.remove('open');try{var fs=document.documentElement.requestFullscreen;if(fs)fs.call(document.documentElement).catch(function(){})}catch(e){}
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){show('','','कैमरा नहीं खुला. लिंक सीधे Chrome में खोलो.');return}
  try{var s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});ov.style.objectFit='cover';v.srcObject=s;track=s.getVideoTracks()[0];await v.play()}catch(e){show('','',e.name==='NotAllowedError'?'कैमरे की इजाज़त (Allow) दो':'कैमरा नहीं खुला: '+e.name);return}
  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){lock=l}).catch(function(){})}catch(e){}
- run=true;done=false;ic=null;bad=0;photoAt=performance.now();wipe();$('go').textContent='रोको';show('','','गड्डी रखो');bol('शुरू');tick()}
+ run=true;done=false;ic=null;bad=0;photoAt=performance.now();wipe();$('go').textContent='रोको';show('','','गड्डी रखो');bol('गड्डी रखो');tick()}
 // ---- फोन के कैमरे की फोटो ----
 async function fromFile(f){if(!f)return;if(run)await start();$('more').classList.remove('open');try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}show('','','फोटो गिन रहा है…');try{var m=await createImageBitmap(f),d=await countOn(m),q=Math.min(1,2200/Math.max(m.width,m.height));ov.style.objectFit='contain';ov.width=m.width*q;ov.height=m.height*q;oc.drawImage(m,0,0,ov.width,ov.height);if(d)draw(d,oc,q,0,0);lastD=d;keepSrc=m;if(firm(d))speakResult(d.n);else{show('','',d&&d.cut?'गड्डी के दोनों सिरे पूरे दिखाओ':'पक्का नहीं, दोबारा फोटो लो');beep([520,520]);buzz([80,60,80])}}catch(e){show('','','फोटो नहीं खुली')}}
 // ---- गलत गिनी हुई तस्वीर भेजना ----
-function send(){var s=(done||!run)&&keepSrc?keepSrc:shotImg||(v.videoWidth?v:null);if(!s){show('','','पहले गड्डी रखो');return}var q=size(s),c=document.createElement('canvas'),x=c.getContext('2d'),ln=Math.round(q.w/40);c.width=q.w;c.height=q.h+ln*4;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(s,0,0);x.fillStyle='#fff';x.font=Math.round(q.w/56)+'px monospace';var d=lastD||{};['app11 video '+v.videoWidth+'x'+v.videoHeight+' photoFail '+bad+' photo '+(shotImg?shotImg.width+'x'+shotImg.height:'-'),'n='+d.n+' share '+(d.sh||0).toFixed(2)+' x'+(d.x||0).toFixed(1)+' lines '+(d.lanes||[]).map(function(z){return z.n}).join(',')].forEach(function(t,i){x.fillText(t,8,q.h+ln*(i*1.4+1.3))});
+function send(){var s=(done||!run)&&keepSrc?keepSrc:shotImg||(v.videoWidth?v:null);if(!s){show('','','पहले गड्डी रखो');return}var q=size(s),c=document.createElement('canvas'),x=c.getContext('2d'),ln=Math.round(q.w/40);c.width=q.w;c.height=q.h+ln*4;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(s,0,0);x.fillStyle='#fff';x.font=Math.round(q.w/56)+'px monospace';var d=lastD||{};['app12 video '+v.videoWidth+'x'+v.videoHeight+' photoFail '+bad+' photo '+(shotImg?shotImg.width+'x'+shotImg.height:'-'),'n='+d.n+' px '+(d.px||0).toFixed(1)+' share '+(d.sh||0).toFixed(2)+' x'+(d.x||0).toFixed(1)+' lines '+(d.lanes||[]).map(function(z){return z.n}).join(',')].forEach(function(t,i){x.fillText(t,8,q.h+ln*(i*1.4+1.3))});
  c.toBlob(async function(B){try{var F=new File([B],'gaddi-photo.jpg',{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[F]})){await navigator.share({files:[F]});return}}catch(e){if(e&&e.name==='AbortError')return}var a=document.createElement('a');a.href=URL.createObjectURL(B);a.download='gaddi-photo.jpg';document.body.appendChild(a);a.click();a.remove()},'image/jpeg',.93)}
 $('go').onclick=start;$('set').onclick=function(){$('more').classList.toggle('open')};$('say').onclick=function(){st.speak=!st.speak;keep();sayBtn()};$('zero').onclick=function(){st.t=[0,0,0];keep();tally(0);beep([1046]);buzz(90)};$('send').onclick=send;$('pick').onclick=function(){$('file').value='';$('file').click()};$('file').onchange=function(){fromFile(this.files[0])};
 $('target').onchange=function(){var n=Math.round(+this.value);if(n>=30&&n<=300){st.target=n;keep();beep([1046]);buzz(90)}else this.value=st.target};
