@@ -127,17 +127,35 @@ var done=false,gone=0,V=[],seen=0,warned=false,empty=0,spoke=0,lastTip='',info=n
 function fresh(){V=[];seen=0;warned=false;empty=0;lastTip=''}
 function loop(){if(run)setTimeout(tick,60)}
 async function tick(){if(!run)return;try{if(v.readyState>=2&&v.videoWidth)await look()}catch(e){show('again','?','गड़बड़: '+(e&&e.message||e),'')}loop()}
+// ---- पूरी साफ फोटो (वीडियो से कहीं ज़्यादा साफ), ऐप खुद खींचता है ----
+var ic=null,icBad=0,icLast=0,still=null,info2='',shots=0;
+function late(p,ms){return Promise.race([p,new Promise(function(_,no){setTimeout(function(){no(new Error('timeout'))},ms)})])}
+async function photo(){if(!window.ImageCapture||!track||icBad>=3)return null;try{if(!ic||ic.track!==track){ic=new ImageCapture(track);ic.opt={};try{var pc=await late(ic.getPhotoCapabilities(),2000);if(pc.imageWidth&&pc.imageWidth.max){ic.opt.imageWidth=pc.imageWidth.max;ic.opt.imageHeight=pc.imageHeight.max}if(pc.fillLightMode&&pc.fillLightMode.indexOf('off')>=0)ic.opt.fillLightMode='off'}catch(e){}}
+  var B;try{B=await late(ic.takePhoto(ic.opt),5000)}catch(e){ic.opt={};B=await late(ic.takePhoto(),5000)}
+  var m=await createImageBitmap(B);icBad=0;shots++;if(still&&still.close)still.close();still=m;return m}catch(e){icBad++;info2='photo '+(e.name||'')+' '+(e.message||'');return null}}
+// फोटो में वही पीला डिब्बा ढूँढो (वीडियो फोटो का बीच वाला हिस्सा होता है)
+function pbox(m){var b=box(),W0=v.videoWidth,H0=v.videoHeight,k=Math.min(m.width/W0,m.height/H0),ox=(m.width-W0*k)/2,oy=(m.height-H0*k)/2;return {x:ox+b.x*k,y:oy+b.y*k,w:b.w*k,h:b.h*k,L:b.L}}
+function pgrab(m,b,mx){var k=Math.min(1,mx/Math.max(b.w,b.h)),w=Math.round(b.w*k),h=Math.round(b.h*k);cv.width=w;cv.height=h;cx.imageSmoothingQuality='high';cx.drawImage(m,b.x,b.y,b.w,b.h,0,0,w,h);var d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return {g:g,w:w,h:h}}
+async function still2(){var m=await photo();if(!m)return null;var b=pbox(m),A=[],cw=b.L?b.w:b.w*.72,chh=b.L?b.h*.72:b.h;
+ var J=[[b,3000],[b,2100],[{x:b.x,y:b.y,w:cw,h:chh},2600],[{x:b.x+b.w-cw,y:b.y+b.h-chh,w:cw,h:chh},2600]],F=J.map(function(z){return pgrab(m,z[0],z[1])}),D={w:F[0].w,h:F[0].h},P=[];
+ for(var i=0;i<F.length;i++)P.push(count(F[i]));A=await Promise.all(P);var lo=Math.round(st.target*.94),hi=Math.round(st.target*1.06),c={};
+ A.forEach(function(z){if((z.sure||z.near)&&z.n>=lo&&z.n<=hi)c[z.n]=(c[z.n]||0)+1});var ks=Object.keys(c),n=ks.length===1&&c[ks[0]]>=2&&(A[0].sure||A[1].sure)?+ks[0]:0;
+ info2='photo '+m.width+'x'+m.height+' '+A.map(function(z){return z.n+(z.sure?'S':z.near?'N':'-')+(z.tip||'')+' P'+z.P+' '+z.good+'/'+z.all}).join(' | ');return {n:n,r:A[0],d:D}}
+var dt=null;
 async function look(){barH=Math.max(barH,$('top').firstElementChild.offsetHeight+58);var b=box(),f=grab(Math.min(1,2700/Math.max(b.w,b.h))),d={w:f.w,h:f.h},r=await count(f),T=st.target,now=performance.now();if(!run)return;
- info=r;var there=r.ok&&r.n>=T*.4&&r.all>=r.strips*.1;
- if(done){gone=there?0:gone+1;if(gone>=3){done=false;gone=0;fresh();show('','','अगली गड्डी रखो','');draw()}return}
+ info=r;var tnow=thumb(),there=r.ok&&r.n>=T*.4&&r.all>=r.strips*.1;
+ if(done){gone=there||diff(tnow,dt)<=14?0:gone+1;if(gone>=3){done=false;gone=0;fresh();show('','','अगली गड्डी रखो','');draw()}return}
  var side=(d.h>d.w*1.2&&r.v===true||d.w>d.h*1.2&&r.v===false)&&r.q>.2&&!r.sure;if(side)there=true;
  draw(there&&!side?r:null,d);
+ if(!side&&now-icLast>(there?900:3500)&&(!there||seen&&now-seen>500)){if(there)show('','','साफ फोटो से गिन रहा है…','');var ph=await still2();icLast=performance.now();if(!run)return;
+  if(ph&&ph.n){draw(ph.r,ph.d);done=true;dt=thumb();gone=0;pic=snap();finish(ph.n,'फोटो से गिना');return}
+  if(ph&&ph.r.ok&&ph.r.n>=T*.4&&ph.r.all>=ph.r.strips*.1){r=ph.r;d=ph.d;there=true;draw(r,d)}}
  if(!there){empty++;if(empty>=4&&seen)fresh();var k0=r.slow?'slow':r.ok&&r.tip?r.tip:'none';if(!seen)show('','',TIP[k0][0],'');if(!seen)return}else{empty=0;if(!seen)seen=now}
  var lo=Math.round(T*.94),hi=Math.round(T*1.06),inr=r.n>=lo&&r.n<=hi;
- if((r.sure||r.near)&&inr)V.push([r.n,r.sure]);
+ if((r.sure||r.near)&&inr&&r===info)V.push([r.n,r.sure]);
  // आखिरी 2 पक्की, या आखिरी 3 गिनती एक जैसी हों तभी बोलो
  var a=V.slice(-3),n=a.length?a[a.length-1][0]:0,ok=(a.length>1&&a.slice(-2).every(function(z){return z[0]===n&&z[1]}))||(a.length>2&&a.every(function(z){return z[0]===n}));
- if(ok){done=true;gone=0;pic=snap();finish(n,'समय '+((now-seen)/1000).toFixed(1)+' सेकंड');return}
+ if(ok){done=true;dt=thumb();gone=0;pic=snap();finish(n,'समय '+((now-seen)/1000).toFixed(1)+' सेकंड');return}
  var far=r.best&&!r.sure&&r.tip!=='bg'&&(r.best.b-r.best.a)<r.h*.5,k=side?'turn':far?'small':r.sure&&!inr?'':r.tip||'';
  var m=k?TIP[k][0]:r.sure?'गिनती '+r.n+' आ रही है, '+lo+' से '+hi+' के बाहर':'गिन रहा है…';
  if(now-seen>1500||k==='turn')show(warned?'again':'','',m,k==='turn'||k==='bg'||!r.n?'':'करीब '+r.n+' दिखे');else show('','','गिन रहा है…','');
@@ -145,8 +163,8 @@ async function look(){barH=Math.max(barH,$('top').firstElementChild.offsetHeight
  if(warned&&now-spoke>5000&&k&&TIP[k][1]){spoke=now;bol(TIP[k][1])}
 }
 // ---- जाँच के लिए पूरी तस्वीर फोन में सेव ----
-function shot(){if(!v.videoWidth){show('again','?','पहले "शुरू करो" दबाओ','');return}var c=document.createElement('canvas'),w=v.videoWidth,h=v.videoHeight,b=box(),x=c.getContext('2d');c.width=w;c.height=h+90;x.drawImage(v,0,0);x.fillStyle='#000';x.fillRect(0,h,w,90);x.fillStyle='#fff';x.font=Math.round(w/42)+'px monospace';var i=info||{};
- x.fillText('v3 '+w+'x'+h+' box '+[b.x,b.y,b.w,b.h].map(Math.round).join(',')+' n='+i.n+' '+(i.sure?'sure':i.near?'near':'no'),8,34);x.fillText('tip='+i.tip+' why='+(i.why||[]).join('+')+' good='+i.good+'/'+i.all+'/'+i.strips+' share='+(+i.share||0).toFixed(2)+' P='+i.P+' v='+i.v+' '+i.ms+'ms',8,74);
+async function shot(){if(!v.videoWidth){show('again','?','पहले "शुरू करो" दबाओ','');return}var S0=still||v,c=document.createElement('canvas'),w=S0.width||v.videoWidth,h=S0.height||v.videoHeight;if(S0===v){w=v.videoWidth;h=v.videoHeight}var b=box(),x=c.getContext('2d'),bar=Math.round(w/42*4);c.width=w;c.height=h+bar;x.drawImage(S0,0,0,w,h);x.fillStyle='#000';x.fillRect(0,h,w,bar);x.fillStyle='#fff';x.font=Math.round(w/70)+'px monospace';var i=info||{};
+ var ln=Math.round(w/42);x.fillText('v4 video '+v.videoWidth+'x'+v.videoHeight+' shots '+shots+' bad '+icBad+' box '+[b.x,b.y,b.w,b.h].map(Math.round).join(',')+' n='+i.n+' '+(i.sure?'sure':i.near?'near':'no'),8,h+ln);x.fillText('tip='+i.tip+' why='+(i.why||[]).join('+')+' good='+i.good+'/'+i.all+'/'+i.strips+' share='+(+i.share||0).toFixed(2)+' P='+i.P+' v='+i.v+' '+i.ms+'ms',8,h+ln*2.1);x.fillText(info2,8,h+ln*3.2);
  c.toBlob(function(B){var a=document.createElement('a');a.href=URL.createObjectURL(B);a.download='gaddi-photo.jpg';document.body.appendChild(a);a.click();a.remove();beep([1046]);if(navigator.vibrate)navigator.vibrate(90);$('sub').textContent='फोटो Downloads में सेव हुई'},'image/jpeg',.93)}
 var pic='';function snap(){try{var b=box(),c=document.createElement('canvas'),k=Math.min(1,2600/Math.max(b.w,b.h));c.width=b.w*k;c.height=b.h*k;c.getContext('2d').drawImage(v,b.x,b.y,b.w,b.h,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.92)}catch(e){return ''}}
 async function start(){
@@ -158,7 +176,7 @@ async function start(){
  catch(e){show('again','?','कैमरा नहीं खुला',(e.name==='NotAllowedError'?'कैमरे की इजाज़त (Allow) दो. ':e.name==='NotReadableError'?'कैमरा किसी और ऐप में खुला है, उसे बंद करो. ':'')+'वजह: '+e.name);return}
  try{var cp=track.getCapabilities?track.getCapabilities():{};if(cp.zoom){var z=$('zoom');z.min=cp.zoom.min;z.max=Math.min(cp.zoom.max,6);z.step=cp.zoom.step||.1;z.value=st.zoom||1;setZoom()}if(cp.focusMode&&cp.focusMode.indexOf('continuous')>=0)track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){})}catch(e){}
  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}
- run=true;done=false;gone=0;fresh();$('go').textContent='रोको';show('','–','गड्डी रखो','कैमरा '+v.videoWidth+' x '+v.videoHeight);bol('शुरू');tick()}
+ run=true;done=false;gone=0;ic=null;icBad=0;fresh();$('go').textContent='रोको';show('','–','गड्डी रखो','कैमरा '+v.videoWidth+' x '+v.videoHeight);bol('शुरू');tick()}
 function setZoom(){var z=+$('zoom').value;st.zoom=z;keep();if(track)track.applyConstraints({advanced:[{zoom:z}]}).catch(function(){})}
 $('go').onclick=start;$('say').onclick=function(){speak=!speak;this.textContent='आवाज़ '+(speak?'चालू':'बंद');this.className=speak?'on':'';if(!speak&&window.speechSynthesis)speechSynthesis.cancel()};
 $('set').onclick=function(){$('more').classList.toggle('open')};
