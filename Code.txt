@@ -1,4 +1,5 @@
 /* ADSTYLE - GADDI COUNT app: Google Sheet side.
+   0) Services (+) > Drive API > Add  (needed to read the name on a tag photo).
    1) Run "setup" once.  2) Deploy as Web app.  3) In the Sheet: menu GADDI APP > CONNECT LINK. */
 var APP = 'https://adstyle2021-sudo.github.io/gaddi/';
 var TZ = 'Asia/Kolkata';
@@ -73,6 +74,7 @@ function doPost(e) {
     else if (q.op === 'recput') o = recPut_(q, pr);
     else if (q.op === 'reclist') o = recList_(pr);
     else if (q.op === 'recget') o = recGet_(q, pr);
+    else if (q.op === 'ocr') o = ocr_(q);
     else throw new Error('op');
   } catch (x) { o = {ok: false, err: String(x && x.message || x)}; }
   o.ms = Date.now() - t0;
@@ -265,4 +267,25 @@ function recGet_(q, pr) {
     var it = f.getFilesByName(n); if (it.hasNext()) o[n] = Utilities.base64Encode(it.next().getBlob().getBytes());
   });
   return {ok: true, pics: o};
+}
+
+
+// ---- reads the words printed on a tag photo, inside this Google account; the temporary file goes to Bin at once ----
+function ocr_(q) {
+  if (typeof Drive === 'undefined') throw new Error('ocr-off');
+  var data = String(q.data || ''); if (!data || data.length > 1500000) throw new Error('size');
+  var b = Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'tag.jpg'), id = '';
+  try {
+    var DOC = 'application/vnd.google-apps.document';
+    id = Drive.Files.create
+      ? Drive.Files.create({name: 'gaddi-tag-temp', mimeType: DOC}, b, {ocrLanguage: 'en', fields: 'id'}).id
+      : Drive.Files.insert({title: 'gaddi-tag-temp', mimeType: DOC}, b, {ocr: true, ocrLanguage: 'en'}).id;
+    var L = [];
+    DocumentApp.openById(id).getBody().getParagraphs().forEach(function (p) {
+      var x = p.editAsText(), s = x.getText();
+      if (!s.trim()) return;
+      s.split(/[\n\r\v]+/).reduce(function (at, t) { if (t.trim() && L.length < 40) L.push({t: t.trim().slice(0, 120), z: N_(x.getFontSize(Math.min(at, s.length - 1)))}); return at + t.length + 1; }, 0);
+    });
+    return {ok: true, lines: L};
+  } finally { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (x) {} }
 }
