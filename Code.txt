@@ -1,0 +1,268 @@
+/* ADSTYLE - GADDI COUNT app: Google Sheet side.
+   1) Run "setup" once.  2) Deploy as Web app.  3) In the Sheet: menu GADDI APP > CONNECT LINK. */
+var APP = 'https://adstyle2021-sudo.github.io/gaddi/';
+var TZ = 'Asia/Kolkata';
+var TABS = {
+  DIN:   ['DATE', 'MAAL', 'STAFF', 'PHONE', 'GADDI', 'TAGS', 'COUNTED TAGS', 'SEPARATE', 'KEY', 'D', 'P', 'S', 'M', 'N', 'F', 'U', 'SU'],
+  STAFF: ['DATE', 'STAFF', 'PHONE', 'START', 'STOP', 'WORK MIN', 'IDLE MIN', 'GADDI', 'KEY', 'D', 'P', 'S', 'JSON', 'U', 'SU'],
+  KHALI: ['DATE', 'STAFF', 'PHONE', 'FROM', 'TO', 'IDLE MIN', 'KEY', 'S'],
+  MAAL:  ['PHOTO', 'MAAL', 'ONE GADDI', 'GADDI', 'TAGS', 'START DATE', 'KEY', 'AT', 'OFF', 'U', 'PU', 'SU'],
+  NAAM:  ['PHOTO', 'STAFF', 'GADDI', 'TAGS', 'KEY', 'AT', 'OFF', 'U', 'PU', 'SU'],
+  SPEED: ['DATE', 'TIME', 'VERSION', 'PHONE', 'PAGE', 'TOTAL MS', 'INTERNET MS', 'GOOGLE MS', 'PHONE MS', 'NET', 'NET SPEED', 'ROWS', 'PHOTO KB', 'PHOTO MS', 'FIRST OPEN', 'ERROR', 'RETRY', 'T'],
+  _PIC:  ['KEY', 'DATA', 'SU']
+};
+var SHOWN = {DIN: 8, STAFF: 8, KHALI: 6, MAAL: 6, NAAM: 4, SPEED: 17, _PIC: 3};
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('GADDI APP').addItem('CONNECT LINK', 'connectLink').addToUi();
+}
+
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), pr = PropertiesService.getScriptProperties();
+  ss.setSpreadsheetTimeZone(TZ);
+  if (!pr.getProperty('KEY')) pr.setProperty('KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  pr.setProperty('SS', ss.getId());
+  for (var n in TABS) tab_(ss, n);
+  var one = ss.getSheetByName('Sheet1');
+  if (one && one.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(one);
+  recFolder_(pr);
+  onOpen();
+}
+
+function tab_(ss, n) {
+  var s = ss.getSheetByName(n), H = TABS[n];
+  if (s) return s;
+  s = ss.insertSheet(n, ss.getSheets().length);
+  if (s.getMaxColumns() < H.length) s.insertColumnsAfter(s.getMaxColumns(), H.length - s.getMaxColumns());
+  s.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#dfe5ea');
+  s.setFrozenRows(1);
+  if (H.length > SHOWN[n]) s.hideColumns(SHOWN[n] + 1, H.length - SHOWN[n]);
+  if (n === 'DIN' || n === 'STAFF' || n === 'KHALI') s.getRange('A2:A').setNumberFormat('dd-mm-yyyy');
+  if (n === 'MAAL') s.getRange('F2:F').setNumberFormat('dd-mm-yyyy');
+  if (n === 'SPEED') s.getRange('A2:C').setNumberFormat('@');
+  if (n === 'MAAL' || n === 'NAAM') { s.setColumnWidth(1, 70); s.getRange('A2:Z').setVerticalAlignment('middle'); }
+  if (n === '_PIC') s.hideSheet();
+  s.autoResizeColumns(n === 'MAAL' || n === 'NAAM' ? 2 : 1, SHOWN[n] - 1);
+  return s;
+}
+
+function connectLink() {
+  var ui = SpreadsheetApp.getUi(), pr = PropertiesService.getScriptProperties();
+  if (!pr.getProperty('KEY')) setup();
+  var r = ui.prompt('CONNECT LINK', 'Paste the Web app URL (it ends with /exec)', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var u = String(r.getResponseText()).trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w\-]+\/exec$/.test(u)) { ui.alert('This is not the Web app URL. It must start with https://script.google.com/macros/s/ and end with /exec'); return; }
+  var c = Utilities.base64EncodeWebSafe(JSON.stringify({u: u, k: pr.getProperty('KEY')})).replace(/=+$/, '');
+  var h = '<p style="font:15px Arial">Send this link only to your own phones. Anyone with this link can add to this Sheet.</p>' +
+    '<textarea readonly style="width:100%;height:150px;font:14px Arial" onclick="this.select()">' + APP + '?v=22#c=' + c + '</textarea>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(h).setWidth(460).setHeight(260), 'CONNECT LINK');
+}
+
+function doGet() { return ContentService.createTextOutput('GADDI APP: OK'); }
+
+function doPost(e) {
+  var t0 = Date.now(), o = {ok: false}, pr = PropertiesService.getScriptProperties();
+  try {
+    var q = JSON.parse(e.postData.contents);
+    if (!pr.getProperty('KEY') || q.k !== pr.getProperty('KEY')) throw new Error('key');
+    var ss = SpreadsheetApp.openById(pr.getProperty('SS'));
+    if (q.op === 'sync') o = sync_(ss, q, pr);
+    else if (q.op === 'speed') o = {ok: true, agg: spAgg_(speedRows_(ss, q.a, q.b))};
+    else if (q.op === 'speedraw') o = {ok: true, raw: speedRows_(ss, q.a, q.b)};
+    else if (q.op === 'recput') o = recPut_(q, pr);
+    else if (q.op === 'reclist') o = recList_(pr);
+    else if (q.op === 'recget') o = recGet_(q, pr);
+    else throw new Error('op');
+  } catch (x) { o = {ok: false, err: String(x && x.message || x)}; }
+  o.ms = Date.now() - t0;
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function txt_(s) { s = String(s === undefined || s === null ? '' : s).slice(0, 120); return /^[=+\-@']/.test(s) ? "'" + s : s; }
+function day_(k) { return Utilities.parseDate(k + ' 12:00', TZ, 'yyyy-MM-dd HH:mm'); }
+function tm_(ms) { return Utilities.formatDate(new Date(ms), TZ, 'h:mm a'); }
+function dk_(ms) { return Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd'); }
+function N_(x) { x = Number(x); return isFinite(x) ? x : 0; }
+
+// one tab in memory: rows as arrays, found by KEY
+function T_(ss, n) {
+  var s = tab_(ss, n), H = TABS[n], c = {}, l = s.getLastRow();
+  H.forEach(function (h, i) { c[h] = i; });
+  var R = l > 1 ? s.getRange(2, 1, l - 1, H.length).getValues() : [], M = {};
+  R.forEach(function (r, i) { M[String(r[c.KEY])] = i; });
+  return {s: s, H: H, c: c, R: R, M: M, old: R.length, ch: {}, n: n};
+}
+function put_(t, key, obj) {
+  var i = t.M[key], r;
+  if (i === undefined) { i = t.R.length; r = t.H.map(function () { return ''; }); t.R.push(r); t.M[key] = i; } else r = t.R[i];
+  obj.KEY = key;
+  for (var k in obj) r[t.c[k]] = obj[k];
+  t.ch[i] = 1;
+  return i;
+}
+// write back only what changed (skip = columns that hold a photo or a formula)
+function save_(t, skip) {
+  var a = skip || 0, w = t.H.length - a, I = Object.keys(t.ch).map(Number).sort(function (x, y) { return x - y; }), add = t.R.length - t.old;
+  if (!I.length) return;
+  if (add) {
+    var need = t.R.length + 1 - t.s.getMaxRows();
+    if (need > 0) t.s.insertRowsAfter(t.s.getMaxRows(), need + 200);
+  }
+  for (var p = 0; p < I.length;) {
+    var q = p; while (q + 1 < I.length && I[q + 1] === I[q] + 1) q++;
+    t.s.getRange(I[p] + 2, 1 + a, q - p + 1, w).setValues(t.R.slice(I[p], I[q] + 1).map(function (r) { return r.slice(a).map(function (x) { return typeof x === 'string' && /^[=+\-@]/.test(x) ? "'" + x : x; }); }));
+    p = q + 1;
+  }
+  if (add) t.s.autoResizeColumns(a ? 2 : 1, SHOWN[t.n] - (a ? 1 : 0));
+}
+
+function sync_(ss, q, pr) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw new Error('busy');
+  try {
+    var last = N_(pr.getProperty('NOW')), now = Math.max(Date.now(), last + 1), since = N_(q.since), out = {ok: true, now: now, n: [], m: [], w: [], s: [], pics: {}}, P = String(q.p), phone = txt_(q.pn);
+    var chg = {};
+    function dirty(n) { chg[n] = String(now); }
+    function newer(n) { return N_(pr.getProperty('SU_' + n)) > since; }
+    // photos
+    var pics = q.pic || {}, pk = Object.keys(pics), need = q.need || [], PT = null, got = {};
+    if (pk.length || need.length) {
+      var ps = tab_(ss, '_PIC'), pl = ps.getLastRow(), ids = pl > 1 ? ps.getRange(2, 1, pl - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+      pk.forEach(function (id) {
+        var d = String(pics[id]); if (d.length > 49000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d)) return;
+        var i = ids.indexOf(id); if (i < 0) { i = ids.length; ids.push(id); }
+        if (i + 2 > ps.getMaxRows()) ps.insertRowsAfter(ps.getMaxRows(), 100);
+        ps.getRange(i + 2, 1, 1, 3).setValues([[id, d, now]]); got[id] = d;
+      });
+      need.slice(0, 8).forEach(function (id) { var i = ids.indexOf(String(id)); if (i >= 0) out.pics[id] = String(ps.getRange(i + 2, 2).getValue()); });
+    }
+    // staff names and maal (newest change wins)
+    [['NAAM', 'n', 'STAFF'], ['MAAL', 'm', 'MAAL']].forEach(function (z) {
+      var A = q[z[1]] || [], gp = pk.filter(function (id) { return got[id]; });
+      if (!A.length && !gp.length && !newer(z[0])) return;
+      var t = T_(ss, z[0]), c = t.c, names = {};
+      A.forEach(function (x) {
+        var id = String(x.id), i = t.M[id], had = i !== undefined; if (had && N_(t.R[i][c.U]) >= N_(x.u)) return;
+        var ob = {AT: N_(x.at), OFF: x.off ? 1 : '', U: N_(x.u), SU: now}; ob[z[2]] = txt_(x.name || (z[1] === 'm' ? 'MAAL ' + dk_(N_(x.at)).split('-').reverse().join('-') : ''));
+        if (z[1] === 'm') { ob['ONE GADDI'] = N_(x.per); ob['START DATE'] = day_(dk_(N_(x.at))); }
+        if (had && String(t.R[i][c[z[2]]]) !== String(ob[z[2]])) names[id] = ob[z[2]];
+        put_(t, id, ob);
+      });
+      var ph = [];
+      gp.forEach(function (id) { if (t.M[id] !== undefined) { put_(t, id, {PU: now, SU: now}); ph.push(id); } });
+      if (Object.keys(t.ch).length) {
+        for (var i in t.ch) { var r = +i + 2, k = z[1] === 'm' ? 'M' : 'L', a = z[1] === 'm' ? ['M', 'G', 'D', 'E'] : ['L', 'E', 'C', 'D'];
+          t.R[i][c.GADDI] = '§=SUMIF(DIN!' + a[0] + ':' + a[0] + ',' + a[1] + r + ',DIN!E:E)'; t.R[i][c.TAGS] = '§=SUMIF(DIN!' + a[0] + ':' + a[0] + ',' + a[1] + r + ',DIN!F:F)'; }
+        save_(t, 1);
+        for (var j in t.ch) { t.s.getRange(+j + 2, c.GADDI + 1, 1, 2).setFormulas([[t.R[j][c.GADDI].slice(1), t.R[j][c.TAGS].slice(1)]]); }
+        ph.forEach(function (id) { try { var rr = t.M[id] + 2; t.s.setRowHeight(rr, 76); t.s.getRange(rr, 1).setValue(SpreadsheetApp.newCellImage().setSourceUrl(got[id]).setAltTextTitle('photo').build()); } catch (x) {} });
+        dirty(z[0]);
+      }
+      // a new name is also written on the old rows
+      if (Object.keys(names).length) (z[1] === 'm' ? [['DIN', 'M', 'MAAL']] : [['DIN', 'S', 'STAFF'], ['STAFF', 'S', 'STAFF'], ['KHALI', 'S', 'STAFF']]).forEach(function (y) {
+        var d = T_(ss, y[0]), n = 0; d.R.forEach(function (r, i) { var nm = names[String(r[d.c[y[1]]])]; if (nm !== undefined) { r[d.c[y[2]]] = nm; n++; } });
+        if (n) d.s.getRange(2, d.c[y[2]] + 1, d.R.length, 1).setValues(d.R.map(function (r) { return [r[d.c[y[2]]]]; }));
+      });
+      t.R.forEach(function (r) {
+        if (!(N_(r[c.SU]) > since)) return;
+        var x = {id: String(r[c.KEY]), at: N_(r[c.AT]), u: N_(r[c.U])}; x.name = String(r[c[z[2]]]).replace(/^'/, ''); if (z[1] === 'm') { x.per = N_(r[c['ONE GADDI']]) || 100; if (/^MAAL \d\d-\d\d-\d{4}$/.test(x.name)) x.name = ''; }
+        if (r[c.OFF]) x.off = 1; if (r[c.PU]) { x.hp = 1; x.pu = N_(r[c.PU]); }
+        out[z[1]].push(x);
+      });
+    });
+    // work of each day
+    if ((q.w || []).length || newer('DIN')) {
+      var t = T_(ss, 'DIN'), c = t.c;
+      (q.w || []).forEach(function (r) {
+        if (String(r.p) !== P || !/^\d{4}-\d\d-\d\d$/.test(r.d)) return; var i = t.M[r.k]; if (i !== undefined && N_(t.R[i][c.U]) >= N_(r.u)) return;
+        put_(t, String(r.k), {DATE: day_(r.d), MAAL: txt_(r.mn), STAFF: txt_(r.sn), PHONE: phone, GADDI: N_(r.g), TAGS: N_(r.t), 'COUNTED TAGS': N_(r.n), SEPARATE: N_(r.a), D: '~' + r.d, P: P, S: String(r.s), M: String(r.m), N: N_(r.n), F: N_(r.f), U: N_(r.u), SU: now});
+      });
+      if (Object.keys(t.ch).length) { save_(t); dirty('DIN'); }
+      t.R.forEach(function (r) { if (N_(r[c.SU]) > since && String(r[c.P]) !== P) out.w.push({k: String(r[c.KEY]), d: String(r[c.D]).slice(1), p: String(r[c.P]), s: String(r[c.S]), m: String(r[c.M]), g: N_(r[c.GADDI]), t: N_(r[c.TAGS]), n: N_(r[c.N]), a: N_(r[c.SEPARATE]), f: N_(r[c.F]), u: N_(r[c.U])}); });
+    }
+    // staff time
+    if ((q.s || []).length || newer('STAFF')) {
+      var a = T_(ss, 'STAFF'), b = null, ac = a.c;
+      (q.s || []).forEach(function (r) {
+        if (String(r.p) !== P) return; var i = a.M[r.id]; if (i !== undefined && N_(a.R[i][ac.U]) >= N_(r.u)) return;
+        var I = r.i || [], idle = I.reduce(function (z, y) { return z + y[1] - y[0]; }, 0), del = r.del ? 1 : 0;
+        put_(a, String(r.id), {DATE: day_(r.d), STAFF: txt_(r.sn), PHONE: phone, START: tm_(r.a), STOP: r.o ? 'RUNNING' : tm_(r.l), 'WORK MIN': Math.round((r.l - r.a - idle) / 60000), 'IDLE MIN': Math.round(idle / 60000), GADDI: N_(r.g), D: '~' + r.d, P: P, S: String(r.s), JSON: JSON.stringify({a: r.a, l: r.l, i: I, o: r.o ? 1 : 0, del: del}), U: N_(r.u), SU: now});
+        if (I.length) { b = b || T_(ss, 'KHALI'); I.forEach(function (y) { var k = r.id + '|' + y[0]; if (b.M[k] === undefined) put_(b, k, {DATE: day_(dk_(y[0])), STAFF: txt_(r.sn), PHONE: phone, FROM: tm_(y[0]), TO: tm_(y[1]), 'IDLE MIN': Math.round((y[1] - y[0]) / 60000), S: String(r.s)}); }); }
+      });
+      if (Object.keys(a.ch).length) { save_(a); dirty('STAFF'); }
+      if (b) save_(b);
+      a.R.forEach(function (r) { if (N_(r[ac.SU]) > since && String(r[ac.P]) !== P) { var j = JSON.parse(r[ac.JSON]); out.s.push({id: String(r[ac.KEY]), p: String(r[ac.P]), s: String(r[ac.S]), d: String(r[ac.D]).slice(1), a: j.a, l: j.l, i: j.i, o: j.o, del: j.del, g: N_(r[ac.GADDI]), u: N_(r[ac.U])}); } });
+    }
+    // timings
+    if ((q.sp || []).length) {
+      var sp = tab_(ss, 'SPEED'), L = q.sp.slice(0, 200).map(function (r) { return [Utilities.formatDate(new Date(N_(r.t)), TZ, 'dd-MM-yyyy'), Utilities.formatDate(new Date(N_(r.t)), TZ, 'HH:mm:ss'), txt_(r.v), txt_(r.ph), txt_(r.pg), N_(r.ms), N_(r.net), N_(r.goo), N_(r.scr), txt_(r.ct), N_(r.dl), N_(r.rows), N_(r.kb), N_(r.pms), r.f ? 'YES' : 'NO', txt_(r.err), N_(r.re), N_(r.t)]; });
+      var at = sp.getLastRow() + 1, mr = at + L.length - 1 - sp.getMaxRows(); if (mr > 0) sp.insertRowsAfter(sp.getMaxRows(), mr + 500);
+      sp.getRange(at, 1, L.length, L[0].length).setValues(L);
+      var today = dk_(Date.now());
+      if (pr.getProperty('TRIM') !== today) { chg.TRIM = 1; trim_(sp); sp.autoResizeColumns(1, SHOWN.SPEED); pr.setProperty('TRIM', today); }
+    }
+    var set = {NOW: String(now)}; for (var n in chg) if (n !== 'TRIM') set['SU_' + n] = chg[n];
+    SpreadsheetApp.flush(); pr.setProperties(set);
+    return out;
+  } finally { lock.releaseLock(); }
+}
+
+// timings older than 30 days go away
+function trim_(s) {
+  var l = s.getLastRow(); if (l < 2) return;
+  var cut = Date.now() - 30 * 864e5, c = TABS.SPEED.length, V = s.getRange(2, c, l - 1, 1).getValues(), n = 0;
+  while (n < V.length && N_(V[n][0]) < cut) n++;
+  if (n) { if (n >= s.getMaxRows() - 1) s.insertRowsAfter(s.getMaxRows(), 10); s.deleteRows(2, n); }
+}
+function speedRows_(ss, a, b) {
+  var s = tab_(ss, 'SPEED'), l = s.getLastRow(); if (l < 2) return [];
+  return s.getRange(2, 1, l - 1, TABS.SPEED.length).getValues().filter(function (r) { return N_(r[17]) >= a && N_(r[17]) <= b; }).map(function (r) { return {t: N_(r[17]), v: String(r[2]), ph: String(r[3]), pg: String(r[4]), ms: N_(r[5]), net: N_(r[6]), goo: N_(r[7]), scr: N_(r[8]), ct: String(r[9]), dl: N_(r[10]), rows: N_(r[11]), kb: N_(r[12]), pms: N_(r[13]), f: r[14] === 'YES' ? 1 : 0, err: String(r[15]), re: N_(r[16])}; });
+}
+function spAgg_(L){var o={},V={};L.forEach(function(r){if(r.pg==='ERROR')return;var k=r.pg+'|'+r.v;(o[k]=o[k]||[]).push(r.ms);if(!V[r.v]||r.t<V[r.v])V[r.v]=r.t});function q(a,x){return a[Math.min(a.length-1,Math.max(0,Math.ceil(a.length*x)-1))]}var R=Object.keys(o).map(function(k){var a=o[k].sort(function(x,y){return x-y}),z=k.split('|');return {pg:z[0],v:z[1],n:a.length,med:q(a,.5),p90:q(a,.9)}});R.forEach(function(r){var P=R.filter(function(x){return x.pg===r.pg&&+x.v<+r.v}).sort(function(a,b){return b.v-a.v})[0];r.pct=P&&P.med?Math.round((r.med-P.med)/P.med*100):null;r.low=r.n<5});return {R:R,V:V}}
+
+
+// ---- test record: kept in the Drive folder "GADDI TEST RECORD" of this account ----
+function recFolder_(pr) {
+  var id = pr.getProperty('RECF');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  var n = DriveApp.createFolder('GADDI TEST RECORD'); pr.setProperty('RECF', n.getId()); return n;
+}
+function recFiles_(f, pre) {
+  var o = {}, it = f.getFiles();
+  while (it.hasNext()) { var x = it.next(), n = x.getName(); if (!pre || n.indexOf(pre) === 0) o[n] = x; }
+  return o;
+}
+function recPut_(q, pr) {
+  var P = String(q.p); if (!/^[a-z0-9]{3,20}$/.test(P)) throw new Error('phone');
+  var meta = String(q.meta || ''); if (meta.length > 5000000) throw new Error('size'); JSON.parse(meta);
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(25000)) throw new Error('busy');
+  try {
+    var f = recFolder_(pr), F = recFiles_(f, P + '_'), nm = String(q.name || '');
+    if (nm && new RegExp('^' + P + '_[0-9]+_[0-9]+\\.jpg$').test(nm) && !F[nm]) f.createFile(Utilities.newBlob(Utilities.base64Decode(String(q.data)), 'image/jpeg', nm));
+    var js = P + '_data.json'; if (F[js]) F[js].setContent(meta); else f.createFile(js, meta, 'application/json');
+    var keep = {}; (q.keep || []).forEach(function (n) { keep[n] = 1; });
+    for (var n in F) if (n !== js && !keep[n]) F[n].setTrashed(true);
+    return {ok: true};
+  } finally { lock.releaseLock(); }
+}
+function recList_(pr) {
+  var F = recFiles_(recFolder_(pr)), L = [];
+  for (var n in F) if (/_data\.json$/.test(n)) {
+    var P = n.slice(0, -10), t = F[n].getLastUpdated().getTime();
+    if (Date.now() - t > 14 * 864e5) continue;
+    var meta = F[n].getBlob().getDataAsString(), use = {}, fs = [];
+    JSON.parse(meta).gaddi.forEach(function (g) { (g.photos || []).forEach(function (p) { use[p.file] = 1; }); });
+    for (var m in F) if (use[m]) fs.push(m);
+    L.push({at: t, meta: meta, files: fs});
+  }
+  return {ok: true, list: L};
+}
+function recGet_(q, pr) {
+  var f = recFolder_(pr), o = {};
+  (q.names || []).slice(0, 6).forEach(function (n) {
+    n = String(n); if (!/^[a-z0-9]+_[0-9]+_[0-9]+\.jpg$/.test(n)) return;
+    var it = f.getFilesByName(n); if (it.hasNext()) o[n] = Utilities.base64Encode(it.next().getBlob().getBytes());
+  });
+  return {ok: true, pics: o};
+}
