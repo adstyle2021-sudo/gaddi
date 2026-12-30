@@ -72,6 +72,7 @@ function doPost(e) {
     else if (q.op === 'speed') o = {ok: true, agg: spAgg_(speedRows_(ss, q.a, q.b))};
     else if (q.op === 'speedraw') o = {ok: true, raw: speedRows_(ss, q.a, q.b)};
     else if (q.op === 'recput') o = recPut_(q, pr);
+    else if (q.op === 'recpic') o = recPic_(q, pr);
     else if (q.op === 'reclist') o = recList_(pr);
     else if (q.op === 'recget') o = recGet_(q, pr);
     else if (q.op === 'ocr') o = ocr_(q);
@@ -245,8 +246,25 @@ function recPut_(q, pr) {
     var js = P + '_data.json'; if (F[js]) F[js].setContent(meta); else f.createFile(js, meta, 'application/json');
     var keep = {}; (q.keep || []).forEach(function (n) { keep[n] = 1; });
     for (var n in F) if (n !== js && !keep[n]) F[n].setTrashed(true);
+    recOld_(f, pr);
     return {ok: true};
   } finally { lock.releaseLock(); }
+}
+// photos alone, a few at a time
+function recPic_(q, pr) {
+  var P = String(q.p); if (!/^[a-z0-9]{3,20}$/.test(P)) throw new Error('phone');
+  var f = recFolder_(pr), re = new RegExp('^' + P + '_[0-9]+_[0-9]+\\.jpg$'), k = 0;
+  Object.keys(q.pics || {}).slice(0, 6).forEach(function (n) {
+    if (!re.test(n) || f.getFilesByName(n).hasNext()) return;
+    f.createFile(Utilities.newBlob(Utilities.base64Decode(String(q.pics[n])), 'image/jpeg', n)); k++;
+  });
+  return {ok: true, n: k};
+}
+// once a day: photos older than 7 days go to Bin. Numbers and totals stay.
+function recOld_(f, pr) {
+  var d = String(Math.floor(Date.now() / 864e5)); if (pr.getProperty('RECC') === d) return;
+  pr.setProperty('RECC', d); var F = recFiles_(f), t = Date.now() - 7 * 864e5;
+  for (var n in F) if (/^[a-z0-9]+_[0-9]+_[0-9]+\.jpg$/.test(n) && Number(n.split('_')[1]) < t) F[n].setTrashed(true);
 }
 function recList_(pr) {
   var F = recFiles_(recFolder_(pr)), L = [];
